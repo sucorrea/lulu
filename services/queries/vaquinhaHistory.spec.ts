@@ -6,6 +6,9 @@ import {
   useAddVaquinhaHistory,
   useUpdateVaquinhaHistory,
   useDeleteVaquinhaHistory,
+  useGetYearAssignments,
+  useGetCurrentYearAssignments,
+  useGetOrganizerForParticipant,
 } from './vaquinhaHistory';
 import { VaquinhaHistoryInput } from '../vaquinhaHistory';
 
@@ -136,6 +139,143 @@ describe('vaquinhaHistory query hooks', () => {
     options.onSuccess();
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: ['vaquinha-history'],
+    });
+  });
+
+  it('useGetYearAssignments should group the year history by birthday and responsible', async () => {
+    const record = {
+      id: 'r1',
+      year: 2027,
+      responsibleId: 2,
+      responsibleName: 'Sylvia',
+      birthdayPersonId: 1,
+      birthdayPersonName: 'Deborah',
+      createdAt: '2026-12-01',
+    };
+    mockServices.fetchVaquinhaHistoryByYear.mockResolvedValue([record]);
+
+    useGetYearAssignments(2027);
+
+    const options = mockUseQuery.mock.calls.at(-1)?.[0] as {
+      queryKey: (string | number)[];
+      queryFn: () => Promise<unknown>;
+      enabled: boolean;
+    };
+
+    expect(options.queryKey).toEqual(['vaquinha-history', 'assignments', 2027]);
+    expect(options.enabled).toBe(true);
+    await expect(options.queryFn()).resolves.toEqual({
+      byResponsible: { 2: record },
+      byBirthday: { 1: record },
+    });
+    expect(mockServices.fetchVaquinhaHistoryByYear).toHaveBeenCalledWith(2027);
+  });
+
+  it('useGetCurrentYearAssignments should query the current year', () => {
+    useGetCurrentYearAssignments();
+
+    const options = mockUseQuery.mock.calls.at(-1)?.[0] as {
+      queryKey: (string | number)[];
+    };
+    expect(options.queryKey).toEqual([
+      'vaquinha-history',
+      'assignments',
+      new Date().getFullYear(),
+    ]);
+  });
+
+  describe('useGetOrganizerForParticipant', () => {
+    const currentYear = new Date().getFullYear();
+    const assignmentFor = (year: number, responsibleId: number) => ({
+      id: `r-${year}`,
+      year,
+      responsibleId,
+      responsibleName: 'X',
+      birthdayPersonId: 1,
+      birthdayPersonName: 'Deborah',
+      createdAt: '2026-01-01',
+    });
+
+    const mockYears = (
+      byYear: Record<number, ReturnType<typeof assignmentFor>[]>,
+      state: { isLoading?: boolean; isError?: boolean } = {}
+    ) => {
+      mockUseQuery.mockImplementation(
+        (args: { queryKey: (string | number)[]; enabled: boolean }) => {
+          const year = args.queryKey[2] as number;
+          const records = byYear[year] ?? [];
+          return {
+            data: args.enabled
+              ? {
+                  byBirthday: Object.fromEntries(
+                    records.map((r) => [r.birthdayPersonId, r])
+                  ),
+                }
+              : undefined,
+            isLoading: state.isLoading ?? false,
+            isError: state.isError ?? false,
+          };
+        }
+      );
+    };
+
+    it('returns the current year assignment without previous one', () => {
+      mockYears({ [currentYear]: [assignmentFor(currentYear, 2)] });
+
+      const result = useGetOrganizerForParticipant(1, currentYear);
+
+      expect(result.assignment?.responsibleId).toBe(2);
+      expect(result.previousAssignment).toBeNull();
+      expect(result.isYearDefined).toBe(true);
+      const previousCall = mockUseQuery.mock.calls.at(-1)?.[0] as {
+        enabled: boolean;
+      };
+      expect(previousCall.enabled).toBe(false);
+    });
+
+    it('returns previous year assignment when next year is not defined', () => {
+      mockYears({ [currentYear]: [assignmentFor(currentYear, 3)] });
+
+      const result = useGetOrganizerForParticipant(1, currentYear + 1);
+
+      expect(result.assignment).toBeNull();
+      expect(result.isYearDefined).toBe(false);
+      expect(result.previousAssignment?.responsibleId).toBe(3);
+    });
+
+    it('returns next year assignment once the draw is done', () => {
+      mockYears({
+        [currentYear]: [assignmentFor(currentYear, 3)],
+        [currentYear + 1]: [assignmentFor(currentYear + 1, 4)],
+      });
+
+      const result = useGetOrganizerForParticipant(1, currentYear + 1);
+
+      expect(result.assignment?.responsibleId).toBe(4);
+      expect(result.isYearDefined).toBe(true);
+    });
+
+    it('propagates loading and error state', () => {
+      mockYears({}, { isLoading: true, isError: true });
+
+      const result = useGetOrganizerForParticipant(1, currentYear + 1);
+
+      expect(result.isLoading).toBe(true);
+      expect(result.isError).toBe(true);
+    });
+
+    it('ignores previous year loading state for the current year', () => {
+      mockUseQuery.mockImplementation((args: { enabled: boolean }) => ({
+        data: undefined,
+        isLoading: !args.enabled,
+        isError: !args.enabled,
+      }));
+
+      const result = useGetOrganizerForParticipant(1, currentYear);
+
+      expect(result.isLoading).toBe(false);
+      expect(result.isError).toBe(false);
+      expect(result.isYearDefined).toBe(false);
     });
   });
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import ResponsableGift from './responsable-gift';
 import type { Person } from '../types';
@@ -6,8 +6,8 @@ import type { Person } from '../types';
 const mockUseGetOrganizerForParticipant = vi.fn();
 
 vi.mock('@/services/queries/vaquinhaHistory', () => ({
-  useGetOrganizerForParticipant: (participantId: number) =>
-    mockUseGetOrganizerForParticipant(participantId),
+  useGetOrganizerForParticipant: (participantId: number, year: number) =>
+    mockUseGetOrganizerForParticipant(participantId, year),
 }));
 
 vi.mock('@/components/ui/avatar', () => ({
@@ -80,6 +80,185 @@ const mockParticipants = [
 describe('ResponsableGift', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T15:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  describe('Next year birthday (birthday already passed this year)', () => {
+    const pastBirthday = {
+      ...mockParticipant,
+      date: '1980-01-01',
+    } as unknown as Person;
+
+    const previous = {
+      id: 'assignment-2026',
+      year: 2026,
+      responsibleId: 2,
+      responsibleName: 'Jane Smith',
+      birthdayPersonId: 1,
+      birthdayPersonName: 'John Doe',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+
+    beforeEach(() => {
+      vi.setSystemTime(new Date('2026-12-01T15:00:00Z'));
+    });
+
+    it('keeps the current year before December', () => {
+      vi.setSystemTime(new Date('2026-11-30T15:00:00Z'));
+      mockUseGetOrganizerForParticipant.mockReturnValue({
+        assignment: null,
+        previousAssignment: null,
+        isYearDefined: false,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <ResponsableGift
+          participant={pastBirthday}
+          participants={mockParticipants}
+        />
+      );
+
+      expect(mockUseGetOrganizerForParticipant).toHaveBeenCalledWith(1, 2026);
+      expect(
+        screen.getByText('Não participa da vaquinha este ano')
+      ).toBeInTheDocument();
+    });
+
+    it('asks for the next birthday year', () => {
+      mockUseGetOrganizerForParticipant.mockReturnValue({
+        assignment: null,
+        previousAssignment: null,
+        isYearDefined: false,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <ResponsableGift
+          participant={pastBirthday}
+          participants={mockParticipants}
+        />
+      );
+
+      expect(mockUseGetOrganizerForParticipant).toHaveBeenCalledWith(1, 2027);
+    });
+
+    it('shows pending organizer and previous year organizer', () => {
+      mockUseGetOrganizerForParticipant.mockReturnValue({
+        assignment: null,
+        previousAssignment: previous,
+        isYearDefined: false,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <ResponsableGift
+          participant={pastBirthday}
+          participants={mockParticipants}
+        />
+      );
+
+      expect(screen.getByTestId('organizer-pending')).toBeInTheDocument();
+      expect(
+        screen.getByText('responsável pela vaquinha · 2027')
+      ).toBeInTheDocument();
+      expect(screen.getByText('ainda não definida')).toBeInTheDocument();
+      expect(screen.getByTestId('previous-organizer')).toHaveTextContent(
+        'em 2026 foi Jane Smith'
+      );
+      expect(screen.getByTestId('avatar')).toHaveClass('h-6', 'w-6');
+    });
+
+    it('shows initial fallback for previous organizer without photo', () => {
+      mockUseGetOrganizerForParticipant.mockReturnValue({
+        assignment: null,
+        previousAssignment: { ...previous, responsibleId: 3 },
+        isYearDefined: false,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <ResponsableGift
+          participant={pastBirthday}
+          participants={mockParticipants}
+        />
+      );
+
+      expect(screen.getByTestId('avatar-fallback')).toHaveTextContent('B');
+      expect(screen.getByTestId('avatar-fallback')).toHaveClass('text-xs');
+    });
+
+    it('hides previous line when there was no organizer last year', () => {
+      mockUseGetOrganizerForParticipant.mockReturnValue({
+        assignment: null,
+        previousAssignment: null,
+        isYearDefined: false,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <ResponsableGift
+          participant={pastBirthday}
+          participants={mockParticipants}
+        />
+      );
+
+      expect(screen.getByText('ainda não definida')).toBeInTheDocument();
+      expect(screen.queryByTestId('previous-organizer')).not.toBeInTheDocument();
+    });
+
+    it('shows the organizer as today once next year draw is done', () => {
+      mockUseGetOrganizerForParticipant.mockReturnValue({
+        assignment: { ...previous, year: 2027, responsibleId: 3 },
+        previousAssignment: previous,
+        isYearDefined: true,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <ResponsableGift
+          participant={pastBirthday}
+          participants={mockParticipants}
+        />
+      );
+
+      expect(screen.getByText('responsável pela vaquinha')).toBeInTheDocument();
+      expect(screen.getByText('Bob Johnson')).toBeInTheDocument();
+      expect(screen.queryByTestId('organizer-pending')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('previous-organizer')).not.toBeInTheDocument();
+    });
+
+    it('shows not participating in next year when draw is done without her', () => {
+      mockUseGetOrganizerForParticipant.mockReturnValue({
+        assignment: null,
+        previousAssignment: previous,
+        isYearDefined: true,
+        isLoading: false,
+        isError: false,
+      });
+
+      render(
+        <ResponsableGift
+          participant={pastBirthday}
+          participants={mockParticipants}
+        />
+      );
+
+      expect(
+        screen.getByText('Não participa da vaquinha em 2027')
+      ).toBeInTheDocument();
+    });
   });
 
   describe('Loading state', () => {

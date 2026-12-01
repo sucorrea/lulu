@@ -76,3 +76,4 @@ CLAUDE.md
 /public/sw.js.map
 /public/swe-worker-*.js
 /public/swe-worker-*.js.map
+.mcp.json

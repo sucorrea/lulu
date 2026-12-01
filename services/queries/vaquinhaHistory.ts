@@ -92,32 +92,48 @@ const buildAssignmentsFromHistory = (
   return { byResponsible, byBirthday };
 };
 
-export const useGetCurrentYearAssignments = () => {
-  const currentYear = new Date().getFullYear();
-
+export const useGetYearAssignments = (year: number, enabled = true) => {
   return useQuery({
-    queryKey: ['vaquinha-history', 'current-year', currentYear],
+    queryKey: ['vaquinha-history', 'assignments', year],
     queryFn: async () => {
-      const history = await fetchVaquinhaHistoryByYear(currentYear);
+      const history = await fetchVaquinhaHistoryByYear(year);
       return buildAssignmentsFromHistory(history);
     },
+    enabled,
     retry: 2,
     staleTime: 5 * 60 * 1000,
   });
 };
 
+export const useGetCurrentYearAssignments = () =>
+  useGetYearAssignments(new Date().getFullYear());
+
 export type OrganizerAssignmentResult = {
   assignment: VaquinhaHistory | null;
+  previousAssignment: VaquinhaHistory | null;
+  isYearDefined: boolean;
   isLoading: boolean;
   isError: boolean;
 };
 
 export const useGetOrganizerForParticipant = (
-  participantId: number
+  participantId: number,
+  year: number
 ): OrganizerAssignmentResult => {
-  const { data, isLoading, isError } = useGetCurrentYearAssignments();
-  const assignment = data?.byBirthday[participantId] ?? null;
-  return { assignment, isLoading, isError };
+  const isFutureYear = year > new Date().getFullYear();
+  const target = useGetYearAssignments(year);
+  const previous = useGetYearAssignments(year - 1, isFutureYear);
+  const byBirthday = target.data?.byBirthday ?? {};
+
+  return {
+    assignment: byBirthday[participantId] ?? null,
+    previousAssignment: isFutureYear
+      ? (previous.data?.byBirthday[participantId] ?? null)
+      : null,
+    isYearDefined: Object.keys(byBirthday).length > 0,
+    isLoading: target.isLoading || (isFutureYear && previous.isLoading),
+    isError: target.isError || (isFutureYear && previous.isError),
+  };
 };
 
 export const useBatchAddVaquinhaHistory = () => {
