@@ -3,6 +3,8 @@ import {
   formatDate,
   getNextBirthday,
   getDaysUntilBirthday,
+  getNextBirthdayYear,
+  getVaquinhaYear,
   groupBirthdaysByMonthFrom,
   getTodayKey,
   todayFromKey,
@@ -81,6 +83,48 @@ describe('birthday', () => {
       const result = getNextBirthday(participants);
       expect(result).not.toBeNull();
       expect(result?.name).toBe('Alice');
+    });
+  });
+
+  describe('getNextBirthdayYear', () => {
+    const today = new Date(2026, 10, 18, 15, 30);
+
+    it('mantém o ano corrente quando o aniversário ainda vai chegar', () => {
+      expect(getNextBirthdayYear('1980-11-27', today)).toBe(2026);
+    });
+
+    it('mantém o ano corrente no dia do aniversário', () => {
+      expect(getNextBirthdayYear('1980-11-18', today)).toBe(2026);
+    });
+
+    it('vira o ano quando o aniversário já passou', () => {
+      expect(getNextBirthdayYear('1980-01-10', today)).toBe(2027);
+    });
+
+    it('usa a data atual por padrão', () => {
+      expect(getNextBirthdayYear('1980-01-10')).toBeGreaterThanOrEqual(
+        new Date().getFullYear()
+      );
+    });
+  });
+
+  describe('getVaquinhaYear', () => {
+    it('usa o ano corrente fora de dezembro mesmo se o aniversário já passou', () => {
+      expect(getVaquinhaYear('1980-01-10', new Date(2026, 10, 30))).toBe(2026);
+    });
+
+    it('usa o ano seguinte em dezembro quando o aniversário já passou', () => {
+      expect(getVaquinhaYear('1980-01-10', new Date(2026, 11, 1))).toBe(2027);
+    });
+
+    it('mantém o ano corrente em dezembro quando o aniversário ainda vai chegar', () => {
+      expect(getVaquinhaYear('1980-12-20', new Date(2026, 11, 1))).toBe(2026);
+    });
+
+    it('usa a data atual por padrão', () => {
+      expect(getVaquinhaYear('1980-01-10')).toBeGreaterThanOrEqual(
+        new Date().getFullYear()
+      );
     });
   });
 

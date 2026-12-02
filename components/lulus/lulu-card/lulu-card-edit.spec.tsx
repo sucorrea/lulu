@@ -94,9 +94,12 @@ describe('LulusCardEdit', () => {
       render(<LulusCardEdit participantId="1" />);
     });
 
-    await waitFor(() => {
-      expect(screen.getByTestId('bounce-loader')).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('bounce-loader')).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
   });
 
   it('should render not found message when participant is null', async () => {

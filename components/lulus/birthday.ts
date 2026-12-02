@@ -29,22 +29,41 @@ export const formatDate = (date: Date): string =>
     month: '2-digit',
   });
 
+const getStartOfDay = (today: Date): Date =>
+  new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+const getNextBirthdayDate = (date: Date | string, today: Date): Date => {
+  const birth = new Date(date);
+  const month = birth.getUTCMonth();
+  const day = birth.getUTCDate();
+  const next = new Date(today.getFullYear(), month, day);
+  if (next < getStartOfDay(today)) {
+    return new Date(today.getFullYear() + 1, month, day);
+  }
+  return next;
+};
+
+export const getNextBirthdayYear = (
+  date: Date | string,
+  today: Date = new Date()
+): number => getNextBirthdayDate(date, today).getFullYear();
+
+const DECEMBER = 11;
+
+export const getVaquinhaYear = (
+  date: Date | string,
+  today: Date = new Date()
+): number =>
+  today.getMonth() === DECEMBER
+    ? getNextBirthdayYear(date, today)
+    : today.getFullYear();
+
 export const getDaysUntilBirthday = (
   date: Date | string,
   today: Date = new Date()
 ): number => {
-  const birth = new Date(date);
-  const month = birth.getUTCMonth();
-  const day = birth.getUTCDate();
-  const startOfToday = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  );
-  let next = new Date(today.getFullYear(), month, day);
-  if (next < startOfToday) {
-    next = new Date(today.getFullYear() + 1, month, day);
-  }
+  const startOfToday = getStartOfDay(today);
+  const next = getNextBirthdayDate(date, today);
   const startUtc = Date.UTC(
     startOfToday.getFullYear(),
     startOfToday.getMonth(),

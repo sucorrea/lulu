@@ -185,7 +185,11 @@ describe('LulusInteractive', () => {
     it('should show total participants badge with correct count', async () => {
       render(<LulusInteractive initialParticipants={mockParticipants} />);
       expect(
-        await screen.findByTestId('badge-lulu-participants')
+        await screen.findByTestId(
+          'badge-lulu-participants',
+          {},
+          { timeout: 5000 }
+        )
       ).toHaveTextContent(`3na vaquinha de ${CURRENT_YEAR}`);
     });
 

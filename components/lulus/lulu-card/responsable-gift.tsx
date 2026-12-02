@@ -3,8 +3,10 @@ import { useMemo } from 'react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { Person } from '../types';
 import { getParticipantPhotoUrl } from '../participant-photo';
+import { getTodayKey, getVaquinhaYear, todayFromKey } from '../birthday';
 import { useGetOrganizerForParticipant } from '@/services/queries/vaquinhaHistory';
 
 interface ResponsableGiftProps {
@@ -12,20 +14,65 @@ interface ResponsableGiftProps {
   participants: Person[];
 }
 
+interface OrganizerAvatarProps {
+  organizer: Person;
+  small?: boolean;
+}
+
+const OrganizerAvatar = ({
+  organizer,
+  small = false,
+}: OrganizerAvatarProps) => (
+  <Avatar
+    className={cn(
+      small
+        ? 'h-6 w-6 ring-1 ring-accent'
+        : 'h-10 w-10 ring-2 ring-accent ring-offset-2 ring-offset-surface-warm'
+    )}
+    key={getParticipantPhotoUrl(organizer)}
+  >
+    <AvatarImage
+      src={getParticipantPhotoUrl(organizer)}
+      alt={organizer.name}
+      width={small ? 24 : 40}
+      height={small ? 24 : 40}
+    />
+    <AvatarFallback
+      className={cn(
+        'bg-primary font-bold text-primary-foreground',
+        small ? 'text-xs' : 'text-sm'
+      )}
+    >
+      {(organizer.name ?? '').charAt(0).toUpperCase() || '?'}
+    </AvatarFallback>
+  </Avatar>
+);
+
+const findParticipant = (participants: Person[], id: number | undefined) =>
+  id === undefined ? null : (participants.find((p) => p.id === id) ?? null);
+
 const ResponsableGift = ({
   participant,
   participants,
 }: ResponsableGiftProps) => {
-  const { assignment, isLoading } = useGetOrganizerForParticipant(
-    participant.id
+  const { year, isFutureYear } = useMemo(() => {
+    const today = todayFromKey(getTodayKey());
+    const nextYear = getVaquinhaYear(participant.date, today);
+    return { year: nextYear, isFutureYear: nextYear > today.getFullYear() };
+  }, [participant.date]);
+
+  const { assignment, previousAssignment, isYearDefined, isLoading } =
+    useGetOrganizerForParticipant(participant.id, year);
+
+  const organizer = useMemo(
+    () => findParticipant(participants, assignment?.responsibleId),
+    [assignment, participants]
   );
 
-  const organizer = useMemo(() => {
-    if (!assignment) {
-      return null;
-    }
-    return participants.find((p) => p.id === assignment.responsibleId);
-  }, [assignment, participants]);
+  const previousOrganizer = useMemo(
+    () => findParticipant(participants, previousAssignment?.responsibleId),
+    [previousAssignment, participants]
+  );
 
   if (isLoading) {
     return (
@@ -39,11 +86,50 @@ const ResponsableGift = ({
     );
   }
 
+  if (isFutureYear && !isYearDefined) {
+    return (
+      <div data-testid="organizer-pending">
+        <div className="flex items-center gap-2.5 rounded-2xl bg-surface-warm p-2.5">
+          <div
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-accent font-bold text-gold"
+          >
+            ?
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-bold tracking-widest text-gold">
+              {`responsável pela vaquinha · ${year}`}
+            </p>
+            <p className="font-serif text-xl font-bold italic leading-tight text-muted-foreground">
+              ainda não definida
+            </p>
+          </div>
+        </div>
+        {previousOrganizer && (
+          <p
+            data-testid="previous-organizer"
+            className="mt-2 flex items-center gap-1.5 px-1 text-sm text-muted-foreground"
+          >
+            <OrganizerAvatar organizer={previousOrganizer} small />
+            <span>
+              em {year - 1} foi{' '}
+              <span className="font-bold text-primary">
+                {previousOrganizer.name}
+              </span>
+            </span>
+          </p>
+        )}
+      </div>
+    );
+  }
+
   if (!assignment || !organizer) {
     return (
       <div className="flex items-center justify-center rounded-2xl bg-surface-warm p-2.5">
         <p className="text-sm italic text-muted-foreground">
-          Não participa da vaquinha este ano
+          {isFutureYear
+            ? `Não participa da vaquinha em ${year}`
+            : 'Não participa da vaquinha este ano'}
         </p>
       </div>
     );
@@ -51,20 +137,7 @@ const ResponsableGift = ({
 
   return (
     <div className="flex items-center gap-2.5 rounded-2xl bg-surface-warm p-2.5">
-      <Avatar
-        className="h-10 w-10 ring-2 ring-accent ring-offset-2 ring-offset-surface-warm"
-        key={getParticipantPhotoUrl(organizer)}
-      >
-        <AvatarImage
-          src={getParticipantPhotoUrl(organizer)}
-          alt={organizer.name}
-          width={40}
-          height={40}
-        />
-        <AvatarFallback className="bg-primary text-sm font-bold text-primary-foreground">
-          {(organizer.name ?? '').charAt(0).toUpperCase() || '?'}
-        </AvatarFallback>
-      </Avatar>
+      <OrganizerAvatar organizer={organizer} />
       <div className="min-w-0">
         <p className="text-xs font-bold tracking-widest text-gold">
           responsável pela vaquinha

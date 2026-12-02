@@ -8,8 +8,8 @@ import { LINK_HOROSCOPO_DIARIO, LINK_INSTAGRAM } from '../constants';
 const mockUseGetOrganizerForParticipant = vi.fn();
 
 vi.mock('@/services/queries/vaquinhaHistory', () => ({
-  useGetOrganizerForParticipant: (participantId: number) =>
-    mockUseGetOrganizerForParticipant(participantId),
+  useGetOrganizerForParticipant: (participantId: number, year: number) =>
+    mockUseGetOrganizerForParticipant(participantId, year),
 }));
 
 vi.mock('next/image', () => ({
@@ -97,6 +97,8 @@ describe('LulusCardHome', () => {
     vi.clearAllMocks();
     mockUseGetOrganizerForParticipant.mockReturnValue({
       assignment: { responsibleId: 2 },
+      previousAssignment: null,
+      isYearDefined: true,
       isLoading: false,
       isError: false,
     });
@@ -122,8 +124,7 @@ describe('LulusCardHome', () => {
       const photo = screen.getByTestId('featured-photo');
       expect(photo).not.toContainElement(banner);
       expect(
-        banner.compareDocumentPosition(photo) &
-          Node.DOCUMENT_POSITION_FOLLOWING
+        banner.compareDocumentPosition(photo) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
     });
 
@@ -351,6 +352,8 @@ describe('LulusCardHome', () => {
     it('should show the no participation message without responsible', async () => {
       mockUseGetOrganizerForParticipant.mockReturnValue({
         assignment: null,
+        previousAssignment: null,
+        isYearDefined: true,
         isLoading: false,
         isError: false,
       });
