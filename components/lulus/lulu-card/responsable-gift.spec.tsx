@@ -214,7 +214,9 @@ describe('ResponsableGift', () => {
       );
 
       expect(screen.getByText('ainda não definida')).toBeInTheDocument();
-      expect(screen.queryByTestId('previous-organizer')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('previous-organizer')
+      ).not.toBeInTheDocument();
     });
 
     it('shows the organizer as today once next year draw is done', () => {
@@ -236,7 +238,9 @@ describe('ResponsableGift', () => {
       expect(screen.getByText('responsável pela vaquinha')).toBeInTheDocument();
       expect(screen.getByText('Bob Johnson')).toBeInTheDocument();
       expect(screen.queryByTestId('organizer-pending')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('previous-organizer')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('previous-organizer')
+      ).not.toBeInTheDocument();
     });
 
     it('shows not participating in next year when draw is done without her', () => {

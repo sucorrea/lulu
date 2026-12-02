@@ -124,8 +124,7 @@ describe('LulusCardHome', () => {
       const photo = screen.getByTestId('featured-photo');
       expect(photo).not.toContainElement(banner);
       expect(
-        banner.compareDocumentPosition(photo) &
-          Node.DOCUMENT_POSITION_FOLLOWING
+        banner.compareDocumentPosition(photo) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
     });
 

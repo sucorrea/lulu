@@ -97,9 +97,7 @@ const nextConfig: NextConfig = {
     '@opentelemetry/api',
   ],
   async headers() {
-    return [
-      { source: '/(.*)', headers: securityHeaders },
-    ];
+    return [{ source: '/(.*)', headers: securityHeaders }];
   },
   images: {
     remotePatterns: [

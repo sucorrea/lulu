@@ -19,7 +19,10 @@ interface OrganizerAvatarProps {
   small?: boolean;
 }
 
-const OrganizerAvatar = ({ organizer, small = false }: OrganizerAvatarProps) => (
+const OrganizerAvatar = ({
+  organizer,
+  small = false,
+}: OrganizerAvatarProps) => (
   <Avatar
     className={cn(
       small
